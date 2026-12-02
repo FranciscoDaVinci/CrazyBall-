@@ -30,7 +30,8 @@ public class RemoteConfigManager : MonoBehaviour
     const string KeyMaxLives = "max_lives";
     const string KeySkinPriceMultiplier = "skin_price_multiplier";
 
-    [SerializeField] bool fetchOnStart = true;
+    // Apagado: no fetch, no pisa Inspector. Para la entrega: ponelo en true.
+    [SerializeField] bool fetchOnStart = false;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void AutoCreate()
@@ -58,6 +59,11 @@ public class RemoteConfigManager : MonoBehaviour
 
         Instance = this;
         DontDestroyOnLoad(gameObject);
+
+        if (!fetchOnStart)
+        {
+            Debug.LogWarning("RemoteConfigManager APAGADO (fetchOnStart=false). Se usan valores locales del Inspector.");
+        }
     }
 
     async void Start()
@@ -174,9 +180,12 @@ public class RemoteConfigManager : MonoBehaviour
     {
         if (Instance == this)
         {
-            RemoteConfigService.Instance.FetchCompleted -= OnFetchCompleted;
+            if (RemoteConfigService.Instance != null)
+            {
+                RemoteConfigService.Instance.FetchCompleted -= OnFetchCompleted;
+            }
+
             Instance = null;
         }
     }
 }
-

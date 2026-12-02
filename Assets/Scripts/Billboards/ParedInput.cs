@@ -2,25 +2,43 @@ using UnityEngine;
 
 public class ParedInput : MonoBehaviour
 {
-    //public bool ballSpike = false;
     public Controller controller;
 
     public void OnTriggerEnter(Collider other)
     {
-        if (other.transform.name != "SpikeState")
-        {
-            controller.WallOn1();
-            //ballSpike = true;
-        }
-        else
-        {
+        if (!IsPlayerBall(other))
+            return;
+
+        if (other.transform.name == "SpikeState")
             controller.WallOff1();
-            //ballSpike = false;
-        }
+        else
+            controller.WallOn1();
     }
+
+    public void OnTriggerStay(Collider other)
+    {
+        if (!IsPlayerBall(other))
+            return;
+
+        if (other.transform.name == "SpikeState")
+            controller.WallOff1();
+        else
+            controller.WallOn1();
+    }
+
     public void OnTriggerExit(Collider other)
     {
+        if (!IsPlayerBall(other))
+            return;
+
         controller.WallOff1();
-        //ballSpike = false;        
+    }
+
+    static bool IsPlayerBall(Collider other)
+    {
+        return other.CompareTag("Player")
+            || other.CompareTag("Ball_Normal")
+            || other.CompareTag("Ball_Fast")
+            || other.CompareTag("Ball_Heavy");
     }
 }

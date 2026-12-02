@@ -26,13 +26,16 @@ public class LifePlayer : MonoBehaviour
             maxLife = maxLifeValue;
             RemoteConfigManager.ConfigApplied += OnRemoteConfigApplied;
         }
+
         corrutine = StartCoroutine(UpdateLife());
         txtValue.SetLife();
     }
+
     void OnDestroy()
     {
         RemoteConfigManager.ConfigApplied -= OnRemoteConfigApplied;
     }
+
     void OnRemoteConfigApplied()
     {
         if (RemoteConfigManager.IsReady)
@@ -40,6 +43,7 @@ public class LifePlayer : MonoBehaviour
             ApplyRemoteSettings(RemoteConfigManager.MaxLives);
         }
     }
+
     public void ApplyRemoteSettings(int maxLives)
     {
         maxLifeValue = maxLives;
@@ -48,6 +52,7 @@ public class LifePlayer : MonoBehaviour
         {
             Lifes = maxLifeValue;
         }
+
         txtValue.SetLife();
     }
 

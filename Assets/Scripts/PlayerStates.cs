@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class PlayerStates : MonoBehaviour, IObserverPlayerState
@@ -15,7 +13,6 @@ public class PlayerStates : MonoBehaviour, IObserverPlayerState
         if (_obs != null)
         {
             _obs.Suscribe(this);
-            //Debug.Log("Se suscribio");
         }
     }
 
@@ -26,14 +23,11 @@ public class PlayerStates : MonoBehaviour, IObserverPlayerState
 
     void Update()
     {
-        //Mueve el GameObject que tiene el Transofrm a la pelotita que esta prendida
-        //No se puede sacar del Update porque la camara sigue el "transBallPosition" para evitar saltos de camara.
         BallPosition();
     }
 
     void BallPosition()
     {
-
         for (int i = 0; i < balls.Length; i++)
         {
             if (_ballPosition == i)
@@ -45,19 +39,48 @@ public class PlayerStates : MonoBehaviour, IObserverPlayerState
 
     public void States()
     {
+        Vector3 currentVelocity = Vector3.zero;
+        for (int i = 0; i < balls.Length; i++)
+        {
+            if (balls[i] != null && balls[i].activeInHierarchy)
+            {
+                var activeBody = balls[i].GetComponent<Rigidbody>();
+                if (activeBody != null)
+                {
+                    currentVelocity = activeBody.velocity;
+                }
+                break;
+            }
+        }
+
         for (int i = 0; i < balls.Length; i++)
         {
             if (i == _ballPosition)
             {
                 balls[i].SetActive(true);
-                balls[i].transform.position = transBallPosition.position;
+
+                var mov = balls[i].GetComponent<MovPlayer>();
+                if (mov != null)
+                {
+                    mov.PrepareAfterSwitch(transBallPosition.position, currentVelocity);
+                }
+                else
+                {
+                    balls[i].transform.position = transBallPosition.position;
+                    var body = balls[i].GetComponent<Rigidbody>();
+                    if (body != null)
+                    {
+                        body.velocity = currentVelocity;
+                        body.angularVelocity = Vector3.zero;
+                        body.WakeUp();
+                    }
+                }
             }
             else
             {
                 balls[i].SetActive(false);
             }
         }
-
     }
 
     public void ChangeState(int states)
@@ -72,11 +95,11 @@ public class PlayerStates : MonoBehaviour, IObserverPlayerState
 
                 if (TutorialManager.Instance != null)
                 {
-                    if (i == 1) // Bounce
+                    if (i == 1)
                     {
                         TutorialManager.Instance.CompleteBounce();
                     }
-                    else if (i == 2) // Spike
+                    else if (i == 2)
                     {
                         TutorialManager.Instance.CompleteSpike();
                     }

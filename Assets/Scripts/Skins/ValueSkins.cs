@@ -14,10 +14,12 @@ public class ValueSkins : MonoBehaviour
     public GameObject[] NotObtained;
 
     int _baseSkinValue;
+
     void Awake()
     {
         _baseSkinValue = skinValue;
     }
+
     void Start()
     {
         if (RemoteConfigManager.IsReady)
@@ -29,10 +31,12 @@ public class ValueSkins : MonoBehaviour
             RemoteConfigManager.ConfigApplied += OnRemoteConfigApplied;
         }
     }
+
     void OnDestroy()
     {
         RemoteConfigManager.ConfigApplied -= OnRemoteConfigApplied;
     }
+
     void OnRemoteConfigApplied()
     {
         if (RemoteConfigManager.IsReady)
@@ -40,13 +44,43 @@ public class ValueSkins : MonoBehaviour
             ApplyRemoteSettings(RemoteConfigManager.SkinPriceMultiplier);
         }
     }
+
     public void ApplyRemoteSettings(float priceMultiplier)
     {
         if (buyed == 1 || _baseSkinValue <= 0)
         {
             return;
         }
+
         skinValue = Mathf.Max(1, Mathf.RoundToInt(_baseSkinValue * priceMultiplier));
+    }
+
+    public void SkinNormal(int value)
+    {
+        if (skinValue > AddsRewarded.Money)
+        {
+            Reward.SetActive(true);
+            Debug.Log("No tiene el dinero suficiente como para comprar esta Skin");
+            return;
+        }
+
+        ConfirmationManager.Show(
+            "¿Comprar esta skin por " + skinValue + " monedas?",
+            () => CompleteSkinNormal(value));
+    }
+
+    public void SkinSpike(int value)
+    {
+        if (skinValue > AddsRewarded.Money)
+        {
+            Reward.SetActive(true);
+            Debug.Log("No tiene el dinero suficiente como para comprar esta Skin");
+            return;
+        }
+
+        ConfirmationManager.Show(
+            "¿Comprar esta skin por " + skinValue + " monedas?",
+            () => CompleteSkinSpike(value));
     }
 
     public void SkinBounce(int value)

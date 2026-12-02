@@ -47,7 +47,7 @@ public class Buttons : MonoBehaviour, IObservablePlayerState, IObservableButtons
             // Spike
             case 2:
                 jumpButton.SetActive(false);
-                dashButton.SetActive(true);
+                dashButton.SetActive(false);
                 break;
         }
     }

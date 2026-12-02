@@ -30,10 +30,12 @@ public class GameRespawn : SaveCheckPoints
             RemoteConfigManager.ConfigApplied += OnRemoteConfigApplied;
         }
     }
+
     void OnDestroy()
     {
         RemoteConfigManager.ConfigApplied -= OnRemoteConfigApplied;
     }
+
     void OnRemoteConfigApplied()
     {
         if (RemoteConfigManager.IsReady)

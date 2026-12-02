@@ -147,10 +147,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e5a33edd0ae178e4c8a849225cb2f9db, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  moveSpeed: 2000
+  ballType: 1
+  moveSpeed: 10
   jumpForce: 0
+  dashForce: 0
+  dashCooldown: 0.45
   moveJoystick: {fileID: 0}
-  gravity: 5000
+  gravity: 8
   audioBall: {fileID: 0}
   controller: {fileID: 61910033666623480}
 --- !u!114 &4891474146630644216

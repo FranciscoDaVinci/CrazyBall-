@@ -40,6 +40,8 @@ public class SceneLoadManager : MonoBehaviour
 
     void CreateLoadingUI()
     {
+        var skin = RuntimeUiSprites.Load();
+
         _canvas = new GameObject("LoadingCanvas").AddComponent<Canvas>();
         _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         _canvas.sortingOrder = 999;
@@ -61,7 +63,19 @@ public class SceneLoadManager : MonoBehaviour
         var panelRect = panel.AddComponent<RectTransform>();
         panelRect.anchorMin = new Vector2(0.5f, 0.5f);
         panelRect.anchorMax = new Vector2(0.5f, 0.5f);
-        panelRect.sizeDelta = new Vector2(500f, 120f);
+        panelRect.sizeDelta = new Vector2(560f, 180f);
+
+        var panelImage = panel.AddComponent<Image>();
+        if (skin != null && skin.panel != null)
+        {
+            panelImage.sprite = skin.panel;
+            panelImage.type = Image.Type.Simple;
+            panelImage.color = Color.white;
+        }
+        else
+        {
+            panelImage.color = new Color(0.12f, 0.12f, 0.12f, 0.95f);
+        }
 
         var label = new GameObject("LoadingLabel").AddComponent<TextMeshProUGUI>();
         label.transform.SetParent(panel.transform, false);
@@ -70,8 +84,8 @@ public class SceneLoadManager : MonoBehaviour
         label.alignment = TextAlignmentOptions.Center;
         label.color = Color.white;
         var labelRect = label.GetComponent<RectTransform>();
-        labelRect.anchorMin = new Vector2(0f, 0.55f);
-        labelRect.anchorMax = new Vector2(1f, 1f);
+        labelRect.anchorMin = new Vector2(0.08f, 0.58f);
+        labelRect.anchorMax = new Vector2(0.92f, 0.92f);
         labelRect.offsetMin = Vector2.zero;
         labelRect.offsetMax = Vector2.zero;
 
@@ -82,22 +96,32 @@ public class SceneLoadManager : MonoBehaviour
         _progressText.alignment = TextAlignmentOptions.Center;
         _progressText.color = Color.white;
         var progressTextRect = _progressText.GetComponent<RectTransform>();
-        progressTextRect.anchorMin = new Vector2(0f, 0.35f);
-        progressTextRect.anchorMax = new Vector2(1f, 0.55f);
+        progressTextRect.anchorMin = new Vector2(0.08f, 0.38f);
+        progressTextRect.anchorMax = new Vector2(0.92f, 0.58f);
         progressTextRect.offsetMin = Vector2.zero;
         progressTextRect.offsetMax = Vector2.zero;
 
         var sliderGO = new GameObject("ProgressBar");
         sliderGO.transform.SetParent(panel.transform, false);
         var sliderRect = sliderGO.AddComponent<RectTransform>();
-        sliderRect.anchorMin = new Vector2(0f, 0f);
-        sliderRect.anchorMax = new Vector2(1f, 0.3f);
+        sliderRect.anchorMin = new Vector2(0.08f, 0.12f);
+        sliderRect.anchorMax = new Vector2(0.92f, 0.34f);
         sliderRect.offsetMin = Vector2.zero;
         sliderRect.offsetMax = Vector2.zero;
 
         var sliderBackground = new GameObject("Background").AddComponent<Image>();
         sliderBackground.transform.SetParent(sliderGO.transform, false);
-        sliderBackground.color = new Color(1f, 1f, 1f, 0.2f);
+        if (skin != null && skin.loadingBarBackground != null)
+        {
+            sliderBackground.sprite = skin.loadingBarBackground;
+            sliderBackground.color = new Color(1f, 1f, 1f, 0.55f);
+            sliderBackground.type = Image.Type.Simple;
+        }
+        else
+        {
+            sliderBackground.color = new Color(1f, 1f, 1f, 0.2f);
+        }
+
         var sliderBackgroundRect = sliderBackground.GetComponent<RectTransform>();
         sliderBackgroundRect.anchorMin = Vector2.zero;
         sliderBackgroundRect.anchorMax = Vector2.one;
@@ -109,12 +133,22 @@ public class SceneLoadManager : MonoBehaviour
         var fillAreaRect = fillArea.AddComponent<RectTransform>();
         fillAreaRect.anchorMin = Vector2.zero;
         fillAreaRect.anchorMax = Vector2.one;
-        fillAreaRect.offsetMin = new Vector2(8f, 8f);
-        fillAreaRect.offsetMax = new Vector2(-8f, -8f);
+        fillAreaRect.offsetMin = new Vector2(10f, 10f);
+        fillAreaRect.offsetMax = new Vector2(-10f, -10f);
 
         var fill = new GameObject("Fill").AddComponent<Image>();
         fill.transform.SetParent(fillArea.transform, false);
-        fill.color = new Color(0.2f, 0.75f, 1f, 1f);
+        if (skin != null && skin.loadingBarFill != null)
+        {
+            fill.sprite = skin.loadingBarFill;
+            fill.color = Color.white;
+            fill.type = Image.Type.Simple;
+        }
+        else
+        {
+            fill.color = new Color(0.2f, 0.75f, 1f, 1f);
+        }
+
         var fillRect = fill.GetComponent<RectTransform>();
         fillRect.anchorMin = Vector2.zero;
         fillRect.anchorMax = Vector2.one;
@@ -182,6 +216,7 @@ public class SceneLoadManager : MonoBehaviour
         _isLoading = false;
         UpdateAdsForLoadedScene();
     }
+
     IEnumerator LoadSceneRoutine(int buildIndex)
     {
         _isLoading = true;
@@ -204,21 +239,25 @@ public class SceneLoadManager : MonoBehaviour
         _isLoading = false;
         UpdateAdsForLoadedScene();
     }
+
     void ShowLoadingUI(float progress)
     {
         _canvas.gameObject.SetActive(true);
         UpdateLoadingUI(progress);
     }
+
     void HideLoadingUI()
     {
         _canvas.gameObject.SetActive(false);
     }
+
     void UpdateLoadingUI(float progress)
     {
         var clampedProgress = Mathf.Clamp01(progress);
         _progressBar.value = clampedProgress;
         _progressText.text = Mathf.RoundToInt(clampedProgress * 100f) + "%";
     }
+
     void UpdateAdsForLoadedScene()
     {
         if (AdsManager.instance != null)
@@ -227,4 +266,3 @@ public class SceneLoadManager : MonoBehaviour
         }
     }
 }
-

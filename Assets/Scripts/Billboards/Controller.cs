@@ -8,24 +8,32 @@ public class Controller : MonoBehaviour
 
     bool _winHandled;
 
+    void Start()
+    {
+        // Carteles solo en su zona; nunca al arrancar el nivel.
+        SetHint(0, false);
+        SetHint(1, false);
+        SetHint(2, false);
+    }
+
     public void WallOn1()
     {
-        viewScript.Billboards[0].SetActive(true);
+        SetHint(0, true);
     }
 
     public void WallOff1()
     {
-        viewScript.Billboards[0].SetActive(false);
+        SetHint(0, false);
     }
 
     public void WallOn2()
     {
-        viewScript.Billboards[1].SetActive(true);
+        SetHint(1, true);
     }
 
     public void WallOff2()
     {
-        viewScript.Billboards[1].SetActive(false);
+        SetHint(1, false);
     }
 
     public void Win()
@@ -43,12 +51,25 @@ public class Controller : MonoBehaviour
     void ApplyWin()
     {
         _winHandled = true;
-        viewScript.Billboards[2].SetActive(true);
+        SetHint(2, true);
         Time.timeScale = 0;
     }
 
     public void NotWinYet()
     {
-        viewScript.Billboards[2].SetActive(false);
+        SetHint(2, false);
+    }
+
+    void SetHint(int index, bool on)
+    {
+        if (viewScript == null || viewScript.Billboards == null)
+            return;
+        if (index < 0 || index >= viewScript.Billboards.Length)
+            return;
+        var go = viewScript.Billboards[index];
+        if (go == null)
+            return;
+        if (go.activeSelf != on)
+            go.SetActive(on);
     }
 }

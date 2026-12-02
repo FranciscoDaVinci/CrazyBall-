@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -16,7 +17,7 @@ public class SaveManager : MonoBehaviour
 
         if (createDeleteButton)
         {
-            CreateDeleteDataButton();
+            StartCoroutine(EnsureDeleteDataButtonRoutine());
         }
     }
 
@@ -73,26 +74,60 @@ public class SaveManager : MonoBehaviour
         SceneLoadManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
-    void CreateDeleteDataButton()
+    IEnumerator EnsureDeleteDataButtonRoutine()
+    {
+        // Menu Options es prefab (a veces inactivo): reintentar unos frames.
+        for (int i = 0; i < 30; i++)
+        {
+            if (CreateDeleteDataButton())
+            {
+                yield break;
+            }
+
+            yield return null;
+        }
+    }
+
+    bool CreateDeleteDataButton()
     {
         var optionsPanel = FindGameObjectByName("Menu Options");
-        if (optionsPanel == null || optionsPanel.transform.Find("DeleteData") != null)
+        if (optionsPanel == null)
         {
-            return;
+            return false;
         }
+
+        var existing = optionsPanel.transform.Find("DeleteData");
+        if (existing != null)
+        {
+            return true;
+        }
+
+        var skin = RuntimeUiSprites.Load();
 
         var buttonGO = new GameObject("DeleteData");
         buttonGO.transform.SetParent(optionsPanel.transform, false);
+        buttonGO.layer = optionsPanel.layer;
 
         var rect = buttonGO.AddComponent<RectTransform>();
         rect.anchorMin = new Vector2(0.5f, 0f);
         rect.anchorMax = new Vector2(0.5f, 0f);
         rect.pivot = new Vector2(0.5f, 0f);
-        rect.anchoredPosition = new Vector2(0f, 60f);
-        rect.sizeDelta = new Vector2(320f, 80f);
+        rect.anchoredPosition = new Vector2(0f, 36f);
+        rect.sizeDelta = new Vector2(360f, 96f);
+        rect.localScale = Vector3.one;
+        rect.localRotation = Quaternion.identity;
 
         var image = buttonGO.AddComponent<Image>();
-        image.color = new Color(0.7f, 0.15f, 0.15f, 1f);
+        if (skin != null && skin.noButton != null)
+        {
+            image.sprite = skin.noButton;
+            image.color = Color.white;
+            image.preserveAspect = true;
+        }
+        else
+        {
+            image.color = new Color(0.7f, 0.15f, 0.15f, 1f);
+        }
 
         var button = buttonGO.AddComponent<Button>();
         button.targetGraphic = image;
@@ -112,6 +147,9 @@ public class SaveManager : MonoBehaviour
         label.alignment = TextAlignmentOptions.Center;
         label.fontSize = 28f;
         label.color = Color.white;
+        label.raycastTarget = false;
+
+        return true;
     }
 
     static GameObject FindGameObjectByName(string objectName)
@@ -119,10 +157,22 @@ public class SaveManager : MonoBehaviour
         var transforms = Resources.FindObjectsOfTypeAll<Transform>();
         foreach (var t in transforms)
         {
-            if (t.name == objectName && t.hideFlags == HideFlags.None && t.gameObject.scene.IsValid())
+            if (t == null || t.name != objectName)
             {
-                return t.gameObject;
+                continue;
             }
+
+            if (t.hideFlags != HideFlags.None)
+            {
+                continue;
+            }
+
+            if (!t.gameObject.scene.IsValid())
+            {
+                continue;
+            }
+
+            return t.gameObject;
         }
 
         return null;

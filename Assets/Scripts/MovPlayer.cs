@@ -1,31 +1,39 @@
-using System.Collections;
-using System.Collections.Generic;
-using Unity.VisualScripting;
 using UnityEngine;
-
 
 public class MovPlayer : MonoBehaviour, IObserverButtons
 {
-    public float moveSpeed;
-    [SerializeField] float jumpForce;
+    public enum BallMoveType
+    {
+        Normal,
+        Spike,
+        Bounce
+    }
 
+    [SerializeField] BallMoveType ballType = BallMoveType.Normal;
+    public float moveSpeed = 12f;
+    [SerializeField] float jumpForce = 20f;
+    [SerializeField] float dashForce = 14f;
+    [SerializeField] float dashUpForce = 0f;
+    [SerializeField] float dashCooldown = 0.45f;
+    [SerializeField] float dashCoastTime = 0.4f;
     [SerializeField] VirtualJoystick moveJoystick;
 
-    public float gravity;
+    public float gravity = 6f;
     public AudioSource audioBall;
 
-    float dashCooldown = 0.5f;
-    float nextDashTime = 0f;
-
     [SerializeField] Rigidbody controller;
-    private Transform camTransform;
-    private Ray _jumpRay;
-    private float _jumpRayDis = 1.25f;
+    Transform camTransform;
+    Ray _jumpRay;
+    float _jumpRayDis = 1.25f;
+    float _nextDashTime;
+    float _dashUntil;
+    Vector3 _lastMoveDir = Vector3.forward;
 
     IObservableButtons _obsButtons;
 
     public void Awake()
     {
+        EnsureController();
         _obsButtons = GetComponent<IObservableButtons>();
         if (_obsButtons != null)
         {
@@ -33,12 +41,26 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
         }
     }
 
+    void OnEnable()
+    {
+        EnsureController();
+        if (controller != null)
+        {
+            controller.isKinematic = false;
+            controller.WakeUp();
+        }
+
+        if (camTransform == null && Camera.main != null)
+        {
+            camTransform = Camera.main.transform;
+        }
+    }
+
     void Start()
     {
-        controller = GetComponent<Rigidbody>();
+        EnsureController();
+        camTransform = Camera.main != null ? Camera.main.transform : null;
 
-        if (Camera.main != null)
-            camTransform = Camera.main.transform;
         if (RemoteConfigManager.IsReady)
         {
             ApplyRemoteSettings(
@@ -51,10 +73,16 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
             RemoteConfigManager.ConfigApplied += OnRemoteConfigApplied;
         }
     }
+
     void OnDestroy()
     {
         RemoteConfigManager.ConfigApplied -= OnRemoteConfigApplied;
+        if (_obsButtons != null)
+        {
+            _obsButtons.Unsuscribe(this);
+        }
     }
+
     void OnRemoteConfigApplied()
     {
         if (RemoteConfigManager.IsReady)
@@ -65,14 +93,33 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
                 RemoteConfigManager.PlayerGravity);
         }
     }
+
     public void ApplyRemoteSettings(float speed, float jump, float gravityValue)
     {
         moveSpeed = speed;
         jumpForce = jump;
         gravity = gravityValue;
     }
-    void Update()
+
+    void EnsureController()
     {
+        if (controller == null)
+        {
+            controller = GetComponent<Rigidbody>();
+        }
+    }
+
+    void FixedUpdate()
+    {
+        if (!isActiveAndEnabled || controller == null)
+        {
+            return;
+        }
+
+        if (camTransform == null && Camera.main != null)
+        {
+            camTransform = Camera.main.transform;
+        }
 
         Movement();
         Gravity();
@@ -81,135 +128,252 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
     Vector3 GetDirection()
     {
         Vector3 dir = Vector3.zero;
+        Vector3 right = camTransform != null ? camTransform.right : Vector3.right;
+        Vector3 forward = camTransform != null ? camTransform.forward : Vector3.forward;
+
+        right.y = 0f;
+        forward.y = 0f;
+        right.Normalize();
+        forward.Normalize();
 
         if (ControlManager.Instance != null)
         {
             switch (ControlManager.Instance.CurrentMode)
             {
                 case ControlMode.Keyboard:
-
-                    dir = camTransform.right * Input.GetAxis("Horizontal") +
-                          camTransform.forward * Input.GetAxis("Vertical");
-
+                    dir = right * Input.GetAxis("Horizontal") + forward * Input.GetAxis("Vertical");
                     break;
 
                 case ControlMode.Mobile:
-
-                    dir = camTransform.right * moveJoystick.InputDirection.x +
-                          camTransform.forward * moveJoystick.InputDirection.z;
-
+                    if (moveJoystick != null)
+                    {
+                        dir = right * moveJoystick.InputDirection.x + forward * moveJoystick.InputDirection.z;
+                    }
                     break;
             }
         }
+        else
+        {
+            dir = right * Input.GetAxis("Horizontal") + forward * Input.GetAxis("Vertical");
+            if (moveJoystick != null && moveJoystick.InputDirection != Vector3.zero)
+            {
+                dir = right * moveJoystick.InputDirection.x + forward * moveJoystick.InputDirection.z;
+            }
+        }
 
-        if (dir.magnitude > 1)
+        dir.y = 0f;
+        if (dir.magnitude > 1f)
+        {
             dir.Normalize();
+        }
+
+        if (dir.sqrMagnitude > 0.01f)
+        {
+            _lastMoveDir = dir.normalized;
+        }
 
         return dir;
     }
 
-    private void Movement()
+    void Movement()
     {
         if (TutorialManager.Instance != null)
         {
             int step = TutorialManager.Instance.GetCurrentStep();
-
             if (step > 0 && step < 4)
             {
-                controller.velocity = new Vector3(0, controller.velocity.y, 0);
+                // No pisar el dash: el freeze del tutorial lo mataba al instante.
+                if (Time.time >= _dashUntil)
+                {
+                    controller.velocity = new Vector3(0f, controller.velocity.y, 0f);
+                }
+
+                UpdateRollSound();
                 return;
             }
         }
 
         Vector3 dir = GetDirection();
-
         if (dir.magnitude > 0.1f)
         {
             TutorialManager.Instance?.CompleteMove();
         }
 
-        controller.AddForce(dir * moveSpeed);
-
-        if (controller.velocity.magnitude > 0.1f && CanJump())
+        if (dir.sqrMagnitude <= 0.01f)
         {
-            audioBall.enabled = true;
+            UpdateRollSound();
+            return;
+        }
+
+        if (ballType == BallMoveType.Spike)
+        {
+            Vector3 velocity = controller.velocity;
+            velocity.x = dir.x * moveSpeed;
+            velocity.z = dir.z * moveSpeed;
+            controller.velocity = velocity;
+            controller.WakeUp();
         }
         else
         {
-            audioBall.enabled = false;
+            controller.AddForce(dir * moveSpeed, ForceMode.Acceleration);
+        }
+
+        UpdateRollSound();
+    }
+
+    void UpdateRollSound()
+    {
+        if (audioBall != null)
+        {
+            audioBall.enabled = controller.velocity.magnitude > 0.1f && CanJump();
         }
     }
 
     public void PressButton(string button)
     {
+        if (!isActiveAndEnabled)
+        {
+            return;
+        }
+
         if (button == "Jump")
+        {
             Jump();
+        }
 
         if (button == "Dash")
+        {
             Dash();
+        }
     }
-
 
     public void Jump()
     {
-        Debug.Log("JUMP PRESIONADO");
-
-        if (TutorialManager.Instance != null)
+        if (!isActiveAndEnabled || controller == null)
         {
-            Debug.Log("Paso tutorial: " + TutorialManager.Instance.GetCurrentStep());
-            Debug.Log("Tutorial CanJump: " + TutorialManager.Instance.CanJump());
+            return;
         }
-
-        Debug.Log("MovPlayer CanJump: " + CanJump());
 
         if (TutorialManager.Instance != null && !TutorialManager.Instance.CanJump())
-            return;
-
-        if (CanJump())
         {
-            controller.AddForce(Vector3.up * jumpForce);
-
-            TutorialManager.Instance?.CompleteJump();
-
-            Debug.Log("SALTO EJECUTADO");
+            // En Normal el botón Jump hace dash; el tutorial de salto es con Bounce.
+            if (ballType == BallMoveType.Normal)
+            {
+                Dash();
+            }
+            return;
         }
-    }
 
-    public bool CanJump()
-    {
-        _jumpRay = new Ray(new Vector3(transform.position.x, transform.position.y, transform.position.z), Vector3.down);
-        return Physics.Raycast(_jumpRay, _jumpRayDis);
-    }
-
-    private void Gravity()
-    {
-        controller.AddForce(Vector3.down * gravity);
+        switch (ballType)
+        {
+            case BallMoveType.Normal:
+                Dash();
+                break;
+            case BallMoveType.Bounce:
+                TryBounceJump();
+                TutorialManager.Instance?.CompleteJump();
+                break;
+            case BallMoveType.Spike:
+                break;
+        }
     }
 
     public void Dash()
     {
-        if (Time.time < nextDashTime)
-            return;
-
         if (TutorialManager.Instance != null && !TutorialManager.Instance.CanUseDash())
-    return;
-
-        if (CanJump())
         {
-            nextDashTime = Time.time + dashCooldown;
+            return;
+        }
 
-            Vector3 dir = GetDirection();
-
-            if (dir == Vector3.zero)
-                dir = camTransform.forward;
-
-            dir += Vector3.up * 0.3f;
-            dir.Normalize();
-
-            controller.AddForce(dir * 15f, ForceMode.Impulse);
-
+        if (TryDash())
+        {
             TutorialManager.Instance?.CompleteDash();
         }
     }
-}
 
+    bool TryDash()
+    {
+        if (Time.time < _nextDashTime || !CanJump() || controller == null)
+        {
+            return false;
+        }
+
+        Vector3 dashDir;
+        if (TutorialManager.Instance != null && TutorialManager.Instance.ForceDashWorldForward())
+        {
+            dashDir = Vector3.forward;
+        }
+        else
+        {
+            dashDir = GetDirection();
+            if (dashDir.sqrMagnitude < 0.01f)
+            {
+                dashDir = _lastMoveDir;
+            }
+
+            if (dashDir.sqrMagnitude < 0.01f)
+            {
+                Vector3 forward = camTransform != null ? camTransform.forward : Vector3.forward;
+                forward.y = 0f;
+                dashDir = forward.normalized;
+            }
+
+            if (dashDir.sqrMagnitude < 0.01f)
+            {
+                return false;
+            }
+
+            dashDir = dashDir.normalized;
+        }
+        // Dash horizontal: sin mini-salto.
+        controller.velocity = new Vector3(0f, 0f, 0f);
+        Vector3 dashVel = dashDir * dashForce;
+        if (dashUpForce > 0f)
+            dashVel += Vector3.up * dashUpForce;
+        controller.AddForce(dashVel, ForceMode.VelocityChange);
+        _nextDashTime = Time.time + dashCooldown;
+        _dashUntil = Time.time + dashCoastTime;
+        return true;
+    }
+
+    void TryBounceJump()
+    {
+        if (!CanJump())
+        {
+            return;
+        }
+
+        Vector3 velocity = controller.velocity;
+        velocity.y = 0f;
+        controller.velocity = velocity;
+        controller.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+    }
+
+    public bool CanJump()
+    {
+        _jumpRay = new Ray(transform.position, Vector3.down);
+        return Physics.Raycast(_jumpRay, _jumpRayDis);
+    }
+
+    void Gravity()
+    {
+        controller.AddForce(Vector3.down * gravity, ForceMode.Acceleration);
+    }
+
+    public void PrepareAfterSwitch(Vector3 worldPosition, Vector3 velocity)
+    {
+        EnsureController();
+        transform.position = worldPosition;
+
+        if (controller == null)
+        {
+            return;
+        }
+
+        controller.isKinematic = false;
+        controller.position = worldPosition;
+        controller.velocity = velocity;
+        controller.angularVelocity = Vector3.zero;
+        controller.WakeUp();
+    }
+}
