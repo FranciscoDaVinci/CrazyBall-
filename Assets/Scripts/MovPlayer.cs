@@ -30,10 +30,12 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
     Vector3 _lastMoveDir = Vector3.forward;
 
     IObservableButtons _obsButtons;
+    BallAnimDriver _ballAnim;
 
     public void Awake()
     {
         EnsureController();
+        _ballAnim = GetComponent<BallAnimDriver>();
         _obsButtons = GetComponent<IObservableButtons>();
         if (_obsButtons != null)
         {
@@ -123,6 +125,41 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
 
         Movement();
         Gravity();
+        ApplySpikeRoll();
+    }
+
+    void OnCollisionStay(Collision collision)
+    {
+        // El solver de contacto con rocks mata el angularVelocity; lo reaplicamos.
+        if (ballType == BallMoveType.Spike)
+        {
+            ApplySpikeRoll();
+        }
+    }
+
+    void ApplySpikeRoll()
+    {
+        if (ballType != BallMoveType.Spike || controller == null)
+        {
+            return;
+        }
+
+        Vector3 horizontal = controller.velocity;
+        horizontal.y = 0f;
+        if (horizontal.sqrMagnitude < 0.0001f)
+        {
+            return;
+        }
+
+        float radius = 0.5f;
+        var sphere = GetComponent<SphereCollider>();
+        if (sphere != null)
+        {
+            float scale = Mathf.Max(transform.lossyScale.x, transform.lossyScale.z);
+            radius = Mathf.Max(0.05f, sphere.radius * scale);
+        }
+
+        controller.angularVelocity = Vector3.Cross(Vector3.up, horizontal) / radius;
     }
 
     Vector3 GetDirection()
@@ -287,6 +324,7 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
 
         if (TryDash())
         {
+            _ballAnim?.PlayDash();
             TutorialManager.Instance?.CompleteDash();
         }
     }
@@ -347,6 +385,7 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
         velocity.y = 0f;
         controller.velocity = velocity;
         controller.AddForce(Vector3.up * jumpForce, ForceMode.Impulse);
+        _ballAnim?.PlayJump();
     }
 
     public bool CanJump()
@@ -375,5 +414,6 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
         controller.velocity = velocity;
         controller.angularVelocity = Vector3.zero;
         controller.WakeUp();
+        _ballAnim?.CaptureBaseScale();
     }
 }

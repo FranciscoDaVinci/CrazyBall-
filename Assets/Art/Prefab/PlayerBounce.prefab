@@ -15,6 +15,8 @@ GameObject:
   - component: {fileID: 6469276344568616310}
   - component: {fileID: 1206811948513437312}
   - component: {fileID: 3116218381084975576}
+  - component: {fileID: 1206811948513437313}
+  - component: {fileID: 1206811948513437314}
   m_Layer: 0
   m_Name: PlayerBounce
   m_TagString: Player
@@ -178,3 +180,43 @@ MonoBehaviour:
   lifePlayer: {fileID: 0}
   reference: {fileID: 0}
   movPlayer: {fileID: 1206811948513437312}
+--- !u!95 &1206811948513437313
+Animator:
+  serializedVersion: 5
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5299558102460970425}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 1722d256a96cd65408ca0cfb71b269d1, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &1206811948513437314
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5299558102460970425}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f7c9a1e2b8d4e5f9a0c6d7e8b1f2345, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  animator: {fileID: 1206811948513437313}
+  movPlayer: {fileID: 1206811948513437312}
+  body: {fileID: 6469276344568616310}
+  visual: {fileID: 0}
+  visualRadius: 0.5
+  moveSpeedThreshold: 0.35
+  squashLerp: 18

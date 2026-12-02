@@ -60,6 +60,9 @@ public class GameRespawn : SaveCheckPoints
     {
         if (other.gameObject.CompareTag("Smash"))
         {
+            var ballAnim = GetComponent<BallAnimDriver>();
+            ballAnim?.PlayHit();
+            ballAnim?.LockScale();
             transform.rotation = smashPos1.rotation;
             transform.localScale = smashPos1.localScale;
             playerbox.radius = smashPosbox.radius;
@@ -97,6 +100,9 @@ public class GameRespawn : SaveCheckPoints
             inDanger = false;
             Debug.Log("Carga los parametros");
         }
+
+        var ballAnim = GetComponent<BallAnimDriver>();
+        ballAnim?.UnlockScale();
 
         yield return new WaitForSeconds(0.01f);
 
