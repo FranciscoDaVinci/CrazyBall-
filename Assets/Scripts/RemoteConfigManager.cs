@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Unity.Services.Authentication;
 using Unity.Services.Core;
 using Unity.Services.RemoteConfig;
@@ -14,21 +15,28 @@ public class RemoteConfigManager : MonoBehaviour
     public static bool IsReady { get; private set; }
     public static event Action ConfigApplied;
 
-    public static float PlayerMoveSpeed { get; private set; } = 4f;
-    public static float PlayerJumpForce { get; private set; } = 1200f;
-    public static float PlayerGravity { get; private set; } = 5f;
+    public static float PlayerMoveSpeedMult { get; private set; } = 1f;
+    public static float PlayerJumpForceMult { get; private set; } = 1f;
+    public static float PlayerGravityMult { get; private set; } = 1f;
+    public static float PlayerDashForceMult { get; private set; } = 1f;
+    public static float PlayerDashCooldownMult { get; private set; } = 1f;
     public static float EnemyPressSpeed { get; private set; } = 1f;
     public static float EnemySmashDelay { get; private set; } = 0.5f;
     public static int MaxLives { get; private set; } = 10;
     public static float SkinPriceMultiplier { get; private set; } = 1f;
 
-    const string KeyPlayerMoveSpeed = "player_move_speed";
-    const string KeyPlayerJumpForce = "player_jump_force";
-    const string KeyPlayerGravity = "player_gravity";
+    const string KeyPlayerMoveSpeedMult = "player_move_speed_mult";
+    const string KeyPlayerJumpForceMult = "player_jump_force_mult";
+    const string KeyPlayerGravityMult = "player_gravity_mult";
+    const string KeyPlayerDashForceMult = "player_dash_force_mult";
+    const string KeyPlayerDashCooldownMult = "player_dash_cooldown_mult";
     const string KeyEnemyPressSpeed = "enemy_press_speed";
     const string KeyEnemySmashDelay = "enemy_smash_delay";
     const string KeyMaxLives = "max_lives";
     const string KeySkinPriceMultiplier = "skin_price_multiplier";
+
+    const float MinMultiplier = 0.1f;
+    const float MaxMultiplier = 5f;
 
     // Apagado: no fetch, no pisa Inspector. Para la entrega: ponelo en true.
     [SerializeField] bool fetchOnStart = false;
@@ -59,6 +67,7 @@ public class RemoteConfigManager : MonoBehaviour
 
         Instance = this;
         DontDestroyOnLoad(gameObject);
+        SceneManager.sceneLoaded += OnSceneLoaded;
 
         if (!fetchOnStart)
         {
@@ -120,13 +129,20 @@ public class RemoteConfigManager : MonoBehaviour
     {
         var config = RemoteConfigService.Instance.appConfig;
 
-        PlayerMoveSpeed = config.GetFloat(KeyPlayerMoveSpeed, PlayerMoveSpeed);
-        PlayerJumpForce = config.GetFloat(KeyPlayerJumpForce, PlayerJumpForce);
-        PlayerGravity = config.GetFloat(KeyPlayerGravity, PlayerGravity);
-        EnemyPressSpeed = config.GetFloat(KeyEnemyPressSpeed, EnemyPressSpeed);
-        EnemySmashDelay = config.GetFloat(KeyEnemySmashDelay, EnemySmashDelay);
-        MaxLives = config.GetInt(KeyMaxLives, MaxLives);
+        PlayerMoveSpeedMult = ReadMultiplier(config, KeyPlayerMoveSpeedMult);
+        PlayerJumpForceMult = ReadMultiplier(config, KeyPlayerJumpForceMult);
+        PlayerGravityMult = ReadMultiplier(config, KeyPlayerGravityMult);
+        PlayerDashForceMult = ReadMultiplier(config, KeyPlayerDashForceMult);
+        PlayerDashCooldownMult = ReadMultiplier(config, KeyPlayerDashCooldownMult);
+        EnemyPressSpeed = ReadMultiplier(config, KeyEnemyPressSpeed);
+        EnemySmashDelay = Mathf.Max(0f, config.GetFloat(KeyEnemySmashDelay, EnemySmashDelay));
+        MaxLives = Mathf.Max(1, config.GetInt(KeyMaxLives, MaxLives));
         SkinPriceMultiplier = config.GetFloat(KeySkinPriceMultiplier, SkinPriceMultiplier);
+    }
+
+    static float ReadMultiplier(RuntimeConfig config, string key)
+    {
+        return Mathf.Clamp(config.GetFloat(key, 1f), MinMultiplier, MaxMultiplier);
     }
 
     void ApplyToGameplay()
@@ -139,7 +155,7 @@ public class RemoteConfigManager : MonoBehaviour
         var players = FindObjectsOfType<MovPlayer>(true);
         foreach (var player in players)
         {
-            player.ApplyRemoteSettings(PlayerMoveSpeed, PlayerJumpForce, PlayerGravity);
+            player.ApplyRemoteSettings(PlayerMoveSpeedMult, PlayerJumpForceMult, PlayerGravityMult, PlayerDashForceMult, PlayerDashCooldownMult);
         }
 
         var lifePlayers = FindObjectsOfType<LifePlayer>(true);
@@ -176,10 +192,20 @@ public class RemoteConfigManager : MonoBehaviour
         }
     }
 
+    void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (IsReady)
+        {
+            ApplyPressMachineSettings();
+        }
+    }
+
     void OnDestroy()
     {
         if (Instance == this)
         {
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+
             if (RemoteConfigService.Instance != null)
             {
                 RemoteConfigService.Instance.FetchCompleted -= OnFetchCompleted;

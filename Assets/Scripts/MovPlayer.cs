@@ -28,12 +28,19 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
     float _nextDashTime;
     float _dashUntil;
     Vector3 _lastMoveDir = Vector3.forward;
+    float _baseMoveSpeed;
+    float _baseJumpForce;
+    float _baseGravity;
+    float _baseDashForce;
+    float _baseDashCooldown;
+    bool _baseCaptured;
 
     IObservableButtons _obsButtons;
     BallAnimDriver _ballAnim;
 
     public void Awake()
     {
+        CaptureBaseValues();
         EnsureController();
         _ballAnim = GetComponent<BallAnimDriver>();
         _obsButtons = GetComponent<IObservableButtons>();
@@ -65,10 +72,7 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
 
         if (RemoteConfigManager.IsReady)
         {
-            ApplyRemoteSettings(
-                RemoteConfigManager.PlayerMoveSpeed,
-                RemoteConfigManager.PlayerJumpForce,
-                RemoteConfigManager.PlayerGravity);
+            ApplyCurrentRemoteSettings();
         }
         else
         {
@@ -89,18 +93,43 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
     {
         if (RemoteConfigManager.IsReady)
         {
-            ApplyRemoteSettings(
-                RemoteConfigManager.PlayerMoveSpeed,
-                RemoteConfigManager.PlayerJumpForce,
-                RemoteConfigManager.PlayerGravity);
+            ApplyCurrentRemoteSettings();
         }
     }
 
-    public void ApplyRemoteSettings(float speed, float jump, float gravityValue)
+    void CaptureBaseValues()
     {
-        moveSpeed = speed;
-        jumpForce = jump;
-        gravity = gravityValue;
+        if (_baseCaptured)
+        {
+            return;
+        }
+
+        _baseMoveSpeed = moveSpeed;
+        _baseJumpForce = jumpForce;
+        _baseGravity = gravity;
+        _baseDashForce = dashForce;
+        _baseDashCooldown = dashCooldown;
+        _baseCaptured = true;
+    }
+
+    void ApplyCurrentRemoteSettings()
+    {
+        ApplyRemoteSettings(
+            RemoteConfigManager.PlayerMoveSpeedMult,
+            RemoteConfigManager.PlayerJumpForceMult,
+            RemoteConfigManager.PlayerGravityMult,
+            RemoteConfigManager.PlayerDashForceMult,
+            RemoteConfigManager.PlayerDashCooldownMult);
+    }
+
+    public void ApplyRemoteSettings(float moveMult, float jumpMult, float gravityMult, float dashForceMult, float dashCooldownMult)
+    {
+        CaptureBaseValues();
+        moveSpeed = _baseMoveSpeed * moveMult;
+        jumpForce = _baseJumpForce * jumpMult;
+        gravity = _baseGravity * gravityMult;
+        dashForce = _baseDashForce * dashForceMult;
+        dashCooldown = _baseDashCooldown * dashCooldownMult;
     }
 
     void EnsureController()
