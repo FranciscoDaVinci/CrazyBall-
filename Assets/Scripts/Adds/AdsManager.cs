@@ -57,6 +57,10 @@ public class AdsManager : MonoBehaviour, IUnityAdsInitializationListener
     }
     void Start()
     {
+        if (instance != this)
+        {
+            return;
+        }
         if (!Advertisement.isInitialized && Advertisement.isSupported)
         {
             Advertisement.Initialize(gameIdAndroid, onTesting, this);

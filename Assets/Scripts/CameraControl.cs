@@ -11,6 +11,7 @@ public class CameraControl : MonoBehaviour
 
     private Vector2 touchPosition;
     [SerializeField] private float swipeResistance = 200.0f;
+    private const float swipeReferenceWidth = 2778f;
 
     [SerializeField] private float distance = 15.0f;
     [SerializeField] private float yOffset = 3.5f;
@@ -58,7 +59,7 @@ public class CameraControl : MonoBehaviour
         {
             float swipeForce = touchPosition.x - Input.mousePosition.x;
 
-            if (Mathf.Abs(swipeForce) > swipeResistance)
+            if (Mathf.Abs(swipeForce) > swipeResistance * Screen.width / swipeReferenceWidth)
             {
                 if (swipeForce < 0)
                     movCamera(true);

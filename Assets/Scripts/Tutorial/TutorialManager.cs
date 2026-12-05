@@ -349,7 +349,7 @@ public class TutorialManager : MonoBehaviour
         if (tutorialFinished)
             return true;
 
-        return currentStep == 2 && bounceSelected;
+        return currentStep >= 3 || (currentStep == 2 && bounceSelected);
     }
 
     public bool CanUseSpike()

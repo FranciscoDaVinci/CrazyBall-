@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class MovPlayer : MonoBehaviour, IObserverButtons
@@ -19,6 +20,13 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
     [SerializeField] VirtualJoystick moveJoystick;
 
     public float gravity = 6f;
+    [SerializeField] float maxFallSpeed = 25f;
+    [SerializeField] float normalSpeedBoost = 1.3f;
+    [SerializeField] float bounceSpeedBoost = 1.2f;
+    [SerializeField] float spikeSpeedFactor = 0.3643f;
+    [SerializeField] float spikeAcceleration = 10f;
+    [SerializeField] float spikeMaxClimbAngle = 14f;
+    [SerializeField] float spikeMaxStepHeight = 0.16f;
     public AudioSource audioBall;
 
     [SerializeField] Rigidbody controller;
@@ -34,14 +42,17 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
     float _baseDashForce;
     float _baseDashCooldown;
     bool _baseCaptured;
+    readonly List<ContactPoint> _contactBuffer = new List<ContactPoint>();
+    readonly List<Vector3> _blockers = new List<Vector3>();
 
     IObservableButtons _obsButtons;
     BallAnimDriver _ballAnim;
 
     public void Awake()
     {
-        CaptureBaseValues();
         EnsureController();
+        ApplyBallProfile();
+        CaptureBaseValues();
         _ballAnim = GetComponent<BallAnimDriver>();
         _obsButtons = GetComponent<IObservableButtons>();
         if (_obsButtons != null)
@@ -153,8 +164,18 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
         }
 
         Movement();
+        _blockers.Clear();
         Gravity();
+        CancelFallDrag();
         ApplySpikeRoll();
+    }
+
+    void OnCollisionEnter(Collision collision)
+    {
+        if (ballType == BallMoveType.Spike)
+        {
+            CollectBlockers(collision);
+        }
     }
 
     void OnCollisionStay(Collision collision)
@@ -163,7 +184,123 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
         if (ballType == BallMoveType.Spike)
         {
             ApplySpikeRoll();
+            CollectBlockers(collision);
         }
+    }
+
+    void CollectBlockers(Collision collision)
+    {
+        Rigidbody other = collision.rigidbody;
+        if (other != null && !other.isKinematic)
+        {
+            return;
+        }
+
+        if (collision.collider.GetComponentInParent<SpikesActivation>() != null)
+        {
+            return;
+        }
+
+        float limit = Mathf.Cos(spikeMaxClimbAngle * Mathf.Deg2Rad);
+        int count = collision.GetContacts(_contactBuffer);
+        for (int i = 0; i < count; i++)
+        {
+            Vector3 normal = _contactBuffer[i].normal;
+            if (normal.y >= limit || normal.y < -0.05f)
+            {
+                continue;
+            }
+
+            Vector3 horizontal = new Vector3(normal.x, 0f, normal.z);
+            if (horizontal.sqrMagnitude < 0.0001f)
+            {
+                continue;
+            }
+
+            _blockers.Add(horizontal.normalized);
+        }
+    }
+
+    float DriveAcceleration()
+    {
+        switch (ballType)
+        {
+            case BallMoveType.Normal:
+                return moveSpeed * normalSpeedBoost;
+            case BallMoveType.Bounce:
+                return moveSpeed * bounceSpeedBoost;
+            default:
+                return moveSpeed;
+        }
+    }
+
+    float SpikeTargetSpeed()
+    {
+        return moveSpeed * spikeSpeedFactor;
+    }
+
+    void ApplyBallProfile()
+    {
+        switch (ballType)
+        {
+            case BallMoveType.Normal:
+                SetProfile(1f, 2f, 12f, 6f, 0f, 14f);
+                break;
+            case BallMoveType.Bounce:
+                SetProfile(1f, 2f, 10f, 28f, 20f, 0f);
+                break;
+            case BallMoveType.Spike:
+                SetProfile(100f, 10f, 10f, 8f, 0f, 0f);
+                break;
+        }
+    }
+
+    void SetProfile(float mass, float drag, float speed, float gravityValue, float jump, float dash)
+    {
+        if (controller != null)
+        {
+            controller.mass = mass;
+            controller.drag = drag;
+            controller.angularDrag = drag;
+            controller.collisionDetectionMode = CollisionDetectionMode.Continuous;
+        }
+
+        moveSpeed = speed;
+        gravity = gravityValue;
+        jumpForce = jump;
+        dashForce = dash;
+    }
+
+    void DriveSpike(Vector3 dir)
+    {
+        float dt = Time.fixedDeltaTime;
+        float damping = Mathf.Max(0.05f, 1f - controller.drag * dt);
+        Vector3 velocity = controller.velocity;
+        Vector3 current = new Vector3(velocity.x, 0f, velocity.z);
+        Vector3 desired = Vector3.MoveTowards(current, dir * SpikeTargetSpeed(), spikeAcceleration * dt);
+
+        bool blocked = _blockers.Count > 0 && StepIsTooTall(dir);
+        if (blocked)
+        {
+            for (int i = 0; i < _blockers.Count; i++)
+            {
+                float into = Vector3.Dot(desired, _blockers[i]);
+                if (into < 0f)
+                {
+                    desired -= into * _blockers[i];
+                }
+            }
+        }
+
+        velocity.x = desired.x / damping;
+        velocity.z = desired.z / damping;
+        if (blocked && velocity.y > 0f)
+        {
+            velocity.y = 0f;
+        }
+
+        controller.velocity = velocity;
+        controller.WakeUp();
     }
 
     void ApplySpikeRoll()
@@ -180,6 +317,11 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
             return;
         }
 
+        controller.angularVelocity = Vector3.Cross(Vector3.up, horizontal) / BallRadius();
+    }
+
+    float BallRadius()
+    {
         float radius = 0.5f;
         var sphere = GetComponent<SphereCollider>();
         if (sphere != null)
@@ -188,7 +330,30 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
             radius = Mathf.Max(0.05f, sphere.radius * scale);
         }
 
-        controller.angularVelocity = Vector3.Cross(Vector3.up, horizontal) / radius;
+        return radius;
+    }
+
+    bool StepIsTooTall(Vector3 dir)
+    {
+        dir.y = 0f;
+        if (dir.sqrMagnitude < 0.0001f)
+        {
+            return true;
+        }
+
+        float radius = BallRadius();
+        Vector3 origin = controller.position + Vector3.down * (radius - spikeMaxStepHeight);
+        if (!Physics.Raycast(origin, dir.normalized, out RaycastHit hit, radius + 0.3f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            return false;
+        }
+
+        if (hit.rigidbody != null && !hit.rigidbody.isKinematic)
+        {
+            return false;
+        }
+
+        return hit.collider.GetComponentInParent<SpikesActivation>() == null;
     }
 
     Vector3 GetDirection()
@@ -273,15 +438,11 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
 
         if (ballType == BallMoveType.Spike)
         {
-            Vector3 velocity = controller.velocity;
-            velocity.x = dir.x * moveSpeed;
-            velocity.z = dir.z * moveSpeed;
-            controller.velocity = velocity;
-            controller.WakeUp();
+            DriveSpike(dir);
         }
         else
         {
-            controller.AddForce(dir * moveSpeed, ForceMode.Acceleration);
+            controller.AddForce(dir * DriveAcceleration(), ForceMode.Acceleration);
         }
 
         UpdateRollSound();
@@ -426,6 +587,28 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
     void Gravity()
     {
         controller.AddForce(Vector3.down * gravity, ForceMode.Acceleration);
+    }
+
+    void CancelFallDrag()
+    {
+        float dt = Time.fixedDeltaTime;
+        float damping = 1f - controller.drag * dt;
+        if (controller.drag <= 0f || damping < 0.05f)
+        {
+            return;
+        }
+
+        float accelY = (controller.useGravity ? Physics.gravity.y : 0f) - gravity;
+        Vector3 velocity = controller.velocity;
+        float afterForces = velocity.y + accelY * dt;
+        if (afterForces >= 0f)
+        {
+            return;
+        }
+
+        float target = Mathf.Max(afterForces, -maxFallSpeed);
+        velocity.y = target / damping - accelY * dt;
+        controller.velocity = velocity;
     }
 
     public void PrepareAfterSwitch(Vector3 worldPosition, Vector3 velocity)
