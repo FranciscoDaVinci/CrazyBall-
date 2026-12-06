@@ -11,7 +11,7 @@ public class LevelManager : MonoBehaviour
     public void Menu()
     {
         ConfirmationManager.Show(
-            "¿Volver al menu principal?",
+            RemoteConfigManager.MenuConfirmMessage,
             () => AdsManager.ShowMenuInterstitial(() => SceneLoadManager.LoadScene("MainMenu")));
     }
 
@@ -30,7 +30,7 @@ public class LevelManager : MonoBehaviour
     public void ExitG()
     {
         ConfirmationManager.Show(
-            "¿Salir del juego?",
+            "Â¿Salir del juego?",
             () =>
             {
                 var saveManager = FindObjectOfType<SaveManager>();

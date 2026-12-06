@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public class SaveData
@@ -60,9 +61,24 @@ public class SaveData
 
     public string TimetoAddLife
     {
-        get { return LifePlayer.next.ToString(); }
+        get { return LifePlayer.next.Ticks.ToString(); }
         set
         {
+            long ticks;
+            DateTime parsed;
+
+            if (long.TryParse(value, out ticks) && ticks > 0L && ticks <= DateTime.MaxValue.Ticks)
+            {
+                LifePlayer.next = new DateTime(ticks);
+            }
+            else if (DateTime.TryParse(value, out parsed))
+            {
+                LifePlayer.next = parsed;
+            }
+            else
+            {
+                LifePlayer.next = default(DateTime);
+            }
         }
     }
 

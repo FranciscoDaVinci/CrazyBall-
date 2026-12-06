@@ -6,7 +6,7 @@ public abstract class SaveCheckPoints : MonoBehaviour
 {
     protected CheckPoints _checkPoints;
 
-    private void Awake()
+    protected virtual void Awake()
     {
         _checkPoints = new CheckPoints();
     }

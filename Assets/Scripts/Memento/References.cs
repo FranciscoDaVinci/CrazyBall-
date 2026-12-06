@@ -6,6 +6,18 @@ public class References : MonoBehaviour
 {
     public SaveCheckPoints[] references;
 
+    readonly CheckPoints _history = new CheckPoints();
+
+    public CheckPoints History
+    {
+        get { return _history; }
+    }
+
+    void Awake()
+    {
+        GameRespawn.ResetSceneState();
+    }
+
     public void Start()
     {
         StartCoroutine(CorSave());

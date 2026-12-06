@@ -34,68 +34,23 @@ public class ConfirmationManager : MonoBehaviour
     void CreateUI()
     {
         var skin = RuntimeUiSprites.Load();
+        var font = skin != null ? skin.font : null;
 
-        _canvas = new GameObject("ConfirmationCanvas").AddComponent<Canvas>();
-        _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        _canvas.sortingOrder = 1000;
-        _canvas.gameObject.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        _canvas.gameObject.AddComponent<GraphicRaycaster>();
-        DontDestroyOnLoad(_canvas.gameObject);
+        _canvas = RuntimeUi.CreateCanvas("ConfirmationCanvas", 1000);
 
-        // Dim overlay only (not a button).
-        var background = CreateImage("Background", _canvas.transform, null, new Color(0f, 0f, 0f, 0.7f));
-        StretchFullScreen(background.GetComponent<RectTransform>());
+        var dim = RuntimeUi.CreateDim(_canvas.transform, new Color(0f, 0f, 0f, 0.75f));
+        dim.raycastTarget = true;
 
-        var panel = new GameObject("Panel");
-        panel.transform.SetParent(_canvas.transform, false);
-        var panelRect = panel.AddComponent<RectTransform>();
-        panelRect.anchorMin = new Vector2(0.5f, 0.5f);
-        panelRect.anchorMax = new Vector2(0.5f, 0.5f);
-        panelRect.sizeDelta = new Vector2(560f, 280f);
-
-        var panelImage = panel.AddComponent<Image>();
-        if (skin != null && skin.panel != null)
+        var panel = RuntimeUi.CreateImage("Panel", _canvas.transform, skin != null ? skin.panel : null, new Vector2(1500f, 720f), Vector2.zero, 0.8f);
+        if (panel.sprite == null)
         {
-            panelImage.sprite = skin.panel;
-            panelImage.type = Image.Type.Simple;
-            panelImage.color = Color.white;
-            panelImage.preserveAspect = false;
-        }
-        else
-        {
-            panelImage.color = new Color(0.12f, 0.12f, 0.12f, 0.95f);
+            panel.color = new Color(0.12f, 0.12f, 0.12f, 0.95f);
         }
 
-        _messageText = CreateText("Message", panel.transform, "", 24f);
-        var messageRect = _messageText.GetComponent<RectTransform>();
-        messageRect.anchorMin = new Vector2(0.08f, 0.42f);
-        messageRect.anchorMax = new Vector2(0.92f, 0.92f);
-        messageRect.offsetMin = Vector2.zero;
-        messageRect.offsetMax = Vector2.zero;
+        _messageText = RuntimeUi.CreateText("Message", panel.transform, "", 96f, new Vector2(1260f, 340f), new Vector2(0f, 110f), font);
 
-        var yesButton = CreateButton(
-            "SiButton",
-            panel.transform,
-            "Si",
-            skin != null ? skin.yesButton : null,
-            Confirm);
-        var yesRect = yesButton.GetComponent<RectTransform>();
-        yesRect.anchorMin = new Vector2(0.08f, 0.08f);
-        yesRect.anchorMax = new Vector2(0.46f, 0.36f);
-        yesRect.offsetMin = Vector2.zero;
-        yesRect.offsetMax = Vector2.zero;
-
-        var noButton = CreateButton(
-            "NoButton",
-            panel.transform,
-            "No",
-            skin != null ? skin.noButton : null,
-            Cancel);
-        var noRect = noButton.GetComponent<RectTransform>();
-        noRect.anchorMin = new Vector2(0.54f, 0.08f);
-        noRect.anchorMax = new Vector2(0.92f, 0.36f);
-        noRect.offsetMin = Vector2.zero;
-        noRect.offsetMax = Vector2.zero;
+        CreateButton("SiButton", panel.transform, "Sí", skin != null ? skin.yesButton : null, new Vector2(-330f, -215f), font, Confirm);
+        CreateButton("NoButton", panel.transform, "No", skin != null ? skin.noButton : null, new Vector2(330f, -215f), font, Cancel);
 
         _canvas.gameObject.SetActive(false);
     }
@@ -128,62 +83,29 @@ public class ConfirmationManager : MonoBehaviour
         _onCancel = null;
     }
 
-    static GameObject CreateImage(string name, Transform parent, Sprite sprite, Color color)
+    static void CreateButton(string name, Transform parent, string label, Sprite sprite, Vector2 position, TMP_FontAsset font, UnityEngine.Events.UnityAction action)
     {
-        var imageGO = new GameObject(name);
-        imageGO.transform.SetParent(parent, false);
-        var image = imageGO.AddComponent<Image>();
-        image.sprite = sprite;
-        image.color = color;
-        return imageGO;
-    }
-
-    static TMP_Text CreateText(string name, Transform parent, string text, float fontSize)
-    {
-        var textGO = new GameObject(name);
-        textGO.transform.SetParent(parent, false);
-        var tmp = textGO.AddComponent<TextMeshProUGUI>();
-        tmp.text = text;
-        tmp.fontSize = fontSize;
-        tmp.alignment = TextAlignmentOptions.Center;
-        tmp.color = Color.white;
-        return tmp;
-    }
-
-    static Button CreateButton(string name, Transform parent, string label, Sprite sprite, UnityEngine.Events.UnityAction action)
-    {
-        var buttonGO = new GameObject(name);
-        buttonGO.transform.SetParent(parent, false);
-
-        var image = buttonGO.AddComponent<Image>();
-        if (sprite != null)
-        {
-            image.sprite = sprite;
-            image.color = Color.white;
-            image.preserveAspect = true;
-            image.type = Image.Type.Simple;
-        }
-        else
+        var image = RuntimeUi.CreateImage(name, parent, sprite, new Vector2(560f, 180f), position, 1f);
+        image.raycastTarget = true;
+        if (sprite == null)
         {
             image.color = new Color(0.3f, 0.3f, 0.3f, 1f);
         }
 
-        var button = buttonGO.AddComponent<Button>();
+        var colors = ColorBlock.defaultColorBlock;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = Color.white;
+        colors.pressedColor = new Color(0.78f, 0.78f, 0.78f, 1f);
+        colors.selectedColor = Color.white;
+        colors.colorMultiplier = 1f;
+        colors.fadeDuration = 0.08f;
+
+        var button = image.gameObject.AddComponent<Button>();
         button.targetGraphic = image;
         button.transition = Selectable.Transition.ColorTint;
+        button.colors = colors;
         button.onClick.AddListener(action);
 
-        var text = CreateText("Text", buttonGO.transform, label, 22f);
-        StretchFullScreen(text.GetComponent<RectTransform>());
-
-        return button;
-    }
-
-    static void StretchFullScreen(RectTransform rect)
-    {
-        rect.anchorMin = Vector2.zero;
-        rect.anchorMax = Vector2.one;
-        rect.offsetMin = Vector2.zero;
-        rect.offsetMax = Vector2.zero;
+        RuntimeUi.CreateText("Text", image.transform, label, 90f, new Vector2(488f, 164f), Vector2.zero, font);
     }
 }

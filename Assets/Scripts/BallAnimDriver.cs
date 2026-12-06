@@ -29,6 +29,7 @@ public class BallAnimDriver : MonoBehaviour
 
     MeshRenderer _rootRenderer;
     MeshRenderer _visualRenderer;
+    Transform _mesh;
     bool _usingVisualProxy;
     bool _wasGrounded = true;
     Vector3 _targetMul = Vector3.one;
@@ -216,18 +217,28 @@ public class BallAnimDriver : MonoBehaviour
             return;
         }
 
+        if (_mesh == null)
+        {
+            visual.localScale = mul;
+            visual.localPosition = new Vector3(0f, visualRadius * (mul.y - 1f), 0f);
+            visual.localRotation = Quaternion.identity;
+            return;
+        }
+
+        float lift = visualRadius * transform.lossyScale.y * (mul.y - 1f);
+        visual.SetPositionAndRotation(transform.position + Vector3.up * lift, Quaternion.identity);
         visual.localScale = mul;
-        // Ancla la base al piso: al achicar Y, baja el mesh para que toque igual.
-        visual.localPosition = new Vector3(0f, visualRadius * (mul.y - 1f), 0f);
-        visual.localRotation = Quaternion.identity;
+        _mesh.localPosition = Vector3.zero;
+        _mesh.rotation = transform.rotation;
     }
 
     void EnsureVisualProxy()
     {
+        _rootRenderer = GetComponent<MeshRenderer>();
+
         if (visual != null)
         {
-            _visualRenderer = visual.GetComponent<MeshRenderer>();
-            _rootRenderer = GetComponent<MeshRenderer>();
+            BindVisualRenderer();
             _usingVisualProxy = visual != transform && _rootRenderer != null;
             return;
         }
@@ -236,8 +247,7 @@ public class BallAnimDriver : MonoBehaviour
         if (existing != null)
         {
             visual = existing;
-            _visualRenderer = visual.GetComponent<MeshRenderer>();
-            _rootRenderer = GetComponent<MeshRenderer>();
+            BindVisualRenderer();
             _usingVisualProxy = _rootRenderer != null;
             if (_usingVisualProxy)
             {
@@ -248,7 +258,6 @@ public class BallAnimDriver : MonoBehaviour
         }
 
         var meshFilter = GetComponent<MeshFilter>();
-        _rootRenderer = GetComponent<MeshRenderer>();
         if (meshFilter == null || _rootRenderer == null || meshFilter.sharedMesh == null)
         {
             visual = transform;
@@ -256,17 +265,23 @@ public class BallAnimDriver : MonoBehaviour
             return;
         }
 
-        var go = new GameObject("BallVisual");
-        visual = go.transform;
+        var holder = new GameObject("BallVisual");
+        holder.layer = gameObject.layer;
+        visual = holder.transform;
         visual.SetParent(transform, false);
         visual.localPosition = Vector3.zero;
         visual.localRotation = Quaternion.identity;
         visual.localScale = Vector3.one;
 
-        var proxyFilter = go.AddComponent<MeshFilter>();
+        var meshObject = new GameObject("BallMesh");
+        meshObject.layer = gameObject.layer;
+        _mesh = meshObject.transform;
+        _mesh.SetParent(visual, false);
+
+        var proxyFilter = meshObject.AddComponent<MeshFilter>();
         proxyFilter.sharedMesh = meshFilter.sharedMesh;
 
-        _visualRenderer = go.AddComponent<MeshRenderer>();
+        _visualRenderer = meshObject.AddComponent<MeshRenderer>();
         _visualRenderer.sharedMaterials = _rootRenderer.sharedMaterials;
         _visualRenderer.shadowCastingMode = _rootRenderer.shadowCastingMode;
         _visualRenderer.receiveShadows = _rootRenderer.receiveShadows;
@@ -275,6 +290,15 @@ public class BallAnimDriver : MonoBehaviour
 
         _rootRenderer.enabled = false;
         _usingVisualProxy = true;
+    }
+
+    void BindVisualRenderer()
+    {
+        _visualRenderer = visual.GetComponentInChildren<MeshRenderer>(true);
+        if (_visualRenderer != null && _visualRenderer.transform != visual)
+        {
+            _mesh = _visualRenderer.transform;
+        }
     }
 
     void SetProxyVisible(bool showProxy)

@@ -24,6 +24,9 @@ public class RemoteConfigManager : MonoBehaviour
     public static float EnemySmashDelay { get; private set; } = 0.5f;
     public static int MaxLives { get; private set; } = 10;
     public static float SkinPriceMultiplier { get; private set; } = 1f;
+    public static float LifeRechargeSeconds { get; private set; } = -1f;
+    public static float InterstitialCooldownSeconds { get; private set; } = -1f;
+    public static string MenuConfirmMessage { get; private set; } = DefaultMenuConfirmMessage;
 
     const string KeyPlayerMoveSpeedMult = "player_move_speed_mult";
     const string KeyPlayerJumpForceMult = "player_jump_force_mult";
@@ -34,6 +37,10 @@ public class RemoteConfigManager : MonoBehaviour
     const string KeyEnemySmashDelay = "enemy_smash_delay";
     const string KeyMaxLives = "max_lives";
     const string KeySkinPriceMultiplier = "skin_price_multiplier";
+    const string KeyLifeRechargeSeconds = "life_recharge_seconds";
+    const string KeyInterstitialCooldownSeconds = "interstitial_cooldown_seconds";
+    const string KeyMenuConfirmMessage = "menu_confirm_message";
+    const string DefaultMenuConfirmMessage = "¿Volver al menú principal?";
 
     const float MinMultiplier = 0.1f;
     const float MaxMultiplier = 5f;
@@ -138,6 +145,15 @@ public class RemoteConfigManager : MonoBehaviour
         EnemySmashDelay = Mathf.Max(0f, config.GetFloat(KeyEnemySmashDelay, EnemySmashDelay));
         MaxLives = Mathf.Max(1, config.GetInt(KeyMaxLives, MaxLives));
         SkinPriceMultiplier = config.GetFloat(KeySkinPriceMultiplier, SkinPriceMultiplier);
+
+        var recharge = config.GetFloat(KeyLifeRechargeSeconds, -1f);
+        LifeRechargeSeconds = recharge > 0f ? Mathf.Clamp(recharge, 5f, 3600f) : -1f;
+
+        var cooldown = config.GetFloat(KeyInterstitialCooldownSeconds, -1f);
+        InterstitialCooldownSeconds = cooldown >= 0f ? Mathf.Clamp(cooldown, 0f, 3600f) : -1f;
+
+        var message = config.GetString(KeyMenuConfirmMessage, DefaultMenuConfirmMessage);
+        MenuConfirmMessage = string.IsNullOrWhiteSpace(message) ? DefaultMenuConfirmMessage : message;
     }
 
     static float ReadMultiplier(RuntimeConfig config, string key)
@@ -161,7 +177,12 @@ public class RemoteConfigManager : MonoBehaviour
         var lifePlayers = FindObjectsOfType<LifePlayer>(true);
         foreach (var lifePlayer in lifePlayers)
         {
-            lifePlayer.ApplyRemoteSettings(MaxLives);
+            lifePlayer.ApplyRemoteSettings(MaxLives, LifeRechargeSeconds);
+        }
+
+        if (AdsManager.instance != null)
+        {
+            AdsManager.instance.ApplyRemoteSettings(InterstitialCooldownSeconds);
         }
 
         var skins = FindObjectsOfType<ValueSkins>(true);

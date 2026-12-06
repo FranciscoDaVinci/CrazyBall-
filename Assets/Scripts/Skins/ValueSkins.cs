@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public class ValueSkins : MonoBehaviour
@@ -6,18 +7,80 @@ public class ValueSkins : MonoBehaviour
     public static int SelectSkinsS;
     public static int SelectSkinsB;
 
+    public static event Action Changed;
+
     [SerializeField] MaterialManager mManager;
     public int skinValue;
     public static int buyed;
     public GameObject Reward;
     public GameObject Obtained;
     public GameObject[] NotObtained;
+    public int kind;
+    public int index;
 
     int _baseSkinValue;
+    bool _owned;
+    bool _initialized;
+
+    public bool IsOwned
+    {
+        get
+        {
+            EnsureInit();
+            return _owned;
+        }
+    }
+
+    public bool IsEquipped
+    {
+        get
+        {
+            switch (kind)
+            {
+                case 0: return MaterialManager.SelectSkinsN == index;
+                case 1: return MaterialManager.SelectSkinsS == index;
+                default: return MaterialManager.SelectSkinsB == index;
+            }
+        }
+    }
+
+    static string OwnedKey(int kind, int index)
+    {
+        return "SkinOwned_" + kind + "_" + index;
+    }
+
+    public static void ClearOwned()
+    {
+        for (int k = 0; k < 3; k++)
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                PlayerPrefs.DeleteKey(OwnedKey(k, i));
+            }
+        }
+    }
 
     void Awake()
     {
+        EnsureInit();
+    }
+
+    void EnsureInit()
+    {
+        if (_initialized)
+        {
+            return;
+        }
+
+        _initialized = true;
         _baseSkinValue = skinValue;
+        _owned = skinValue <= 0;
+
+        if (!_owned && PlayerPrefs.GetInt(OwnedKey(kind, index), 0) == 1)
+        {
+            _owned = true;
+            skinValue = 0;
+        }
     }
 
     void Start()
@@ -47,7 +110,9 @@ public class ValueSkins : MonoBehaviour
 
     public void ApplyRemoteSettings(float priceMultiplier)
     {
-        if (buyed == 1 || _baseSkinValue <= 0)
+        EnsureInit();
+
+        if (_owned || buyed == 1 || _baseSkinValue <= 0)
         {
             return;
         }
@@ -57,6 +122,13 @@ public class ValueSkins : MonoBehaviour
 
     public void SkinNormal(int value)
     {
+        if (IsOwned)
+        {
+            mManager.SkinSelectorNormal(value);
+            NotifyChanged();
+            return;
+        }
+
         if (skinValue > AddsRewarded.Money)
         {
             Reward.SetActive(true);
@@ -65,12 +137,19 @@ public class ValueSkins : MonoBehaviour
         }
 
         ConfirmationManager.Show(
-            "¿Comprar esta skin por " + skinValue + " monedas?",
+            "Â¿Comprar esta skin por " + skinValue + " monedas?",
             () => CompleteSkinNormal(value));
     }
 
     public void SkinSpike(int value)
     {
+        if (IsOwned)
+        {
+            mManager.SkinSelectorSpike(value);
+            NotifyChanged();
+            return;
+        }
+
         if (skinValue > AddsRewarded.Money)
         {
             Reward.SetActive(true);
@@ -79,12 +158,19 @@ public class ValueSkins : MonoBehaviour
         }
 
         ConfirmationManager.Show(
-            "¿Comprar esta skin por " + skinValue + " monedas?",
+            "Â¿Comprar esta skin por " + skinValue + " monedas?",
             () => CompleteSkinSpike(value));
     }
 
     public void SkinBounce(int value)
     {
+        if (IsOwned)
+        {
+            mManager.SkinSelectorBounce(value);
+            NotifyChanged();
+            return;
+        }
+
         if (skinValue > AddsRewarded.Money)
         {
             Reward.SetActive(true);
@@ -93,49 +179,55 @@ public class ValueSkins : MonoBehaviour
         }
 
         ConfirmationManager.Show(
-            "¿Comprar esta skin por " + skinValue + " monedas?",
+            "Â¿Comprar esta skin por " + skinValue + " monedas?",
             () => CompleteSkinBounce(value));
     }
 
     void CompleteSkinNormal(int value)
     {
         mManager.SkinSelectorNormal(value);
-        AddsRewarded.Money -= skinValue;
-        skinValue = 0;
-        Obtained.SetActive(true);
-        buyed = 1;
-        Debug.Log("Esta comprado, vale " + buyed);
-        for (int i = 0; i < NotObtained.Length; i++)
-        {
-            NotObtained[i].SetActive(false);
-        }
+        FinishPurchase();
     }
 
     void CompleteSkinSpike(int value)
     {
         mManager.SkinSelectorSpike(value);
-        AddsRewarded.Money -= skinValue;
-        skinValue = 0;
-        Obtained.SetActive(true);
-        buyed = 1;
-        Debug.Log("La skin ahora vale" + skinValue);
-        for (int i = 0; i < NotObtained.Length; i++)
-        {
-            NotObtained[i].SetActive(false);
-        }
+        FinishPurchase();
     }
 
     void CompleteSkinBounce(int value)
     {
         mManager.SkinSelectorBounce(value);
+        FinishPurchase();
+    }
+
+    void FinishPurchase()
+    {
         AddsRewarded.Money -= skinValue;
         skinValue = 0;
-        Obtained.SetActive(true);
+        _owned = true;
         buyed = 1;
-        Debug.Log("La skin ahora vale" + skinValue);
+        PlayerPrefs.SetInt(OwnedKey(kind, index), 1);
+        GameProgress.SaveNow();
+
+        if (Obtained != null)
+        {
+            Obtained.SetActive(true);
+        }
+
         for (int i = 0; i < NotObtained.Length; i++)
         {
             NotObtained[i].SetActive(false);
+        }
+
+        NotifyChanged();
+    }
+
+    static void NotifyChanged()
+    {
+        if (Changed != null)
+        {
+            Changed();
         }
     }
 }

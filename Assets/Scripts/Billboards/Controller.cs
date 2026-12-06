@@ -5,6 +5,7 @@ public class Controller : MonoBehaviour
     public ParedInput paredScript;
     public ParedInput2 paredScript2;
     public View viewScript;
+    const int WinReward = 3;
 
     bool _winHandled;
 
@@ -44,13 +45,15 @@ public class Controller : MonoBehaviour
         }
 
         ConfirmationManager.Show(
-            "�Reclamar la recompensa del nivel?",
+            "¿Reclamar la recompensa del nivel? (+" + WinReward + " monedas)",
             ApplyWin);
     }
 
     void ApplyWin()
     {
         _winHandled = true;
+        AddsRewarded.AddMoney(WinReward);
+        RewardToast.Show("¡Nivel completado! +" + WinReward + " monedas");
         SetHint(2, true);
         Time.timeScale = 0;
     }

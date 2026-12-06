@@ -3,12 +3,23 @@ using UnityEngine;
 
 public class CheckPoints
 {
+    const int MaxPoints = 120;
+
     List<ParametersChecksPoint> _checkPoints = new List<ParametersChecksPoint>();
+
+    public int Count
+    {
+        get { return _checkPoints.Count; }
+    }
 
     public void SetPoints(Vector3 scale, float radius, Vector3 position)
     {
-        var checkPoint = new ParametersChecksPoint(scale, radius, position);
-        _checkPoints.Add(checkPoint);
+        _checkPoints.Add(new ParametersChecksPoint(scale, radius, position));
+
+        if (_checkPoints.Count > MaxPoints)
+        {
+            _checkPoints.RemoveAt(1);
+        }
     }
 
     public bool HaveReferences()
@@ -16,10 +27,20 @@ public class CheckPoints
         return _checkPoints.Count > 0;
     }
 
-    public ParametersChecksPoint GoBack()
+    public ParametersChecksPoint GoBack(float minAge = 0f)
     {
-        var c = _checkPoints[_checkPoints.Count - 1];
-        _checkPoints.RemoveAt(_checkPoints.Count - 1);
-        return c;
+        var index = 0;
+
+        for (int i = _checkPoints.Count - 1; i > 0; i--)
+        {
+            if (Time.time - _checkPoints[i].time >= minAge)
+            {
+                index = i;
+                break;
+            }
+        }
+
+        _checkPoints.RemoveRange(index + 1, _checkPoints.Count - index - 1);
+        return _checkPoints[index];
     }
 }

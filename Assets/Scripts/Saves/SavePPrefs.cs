@@ -15,6 +15,16 @@ public class SavePPrefs : BaseSave
 
     public override SaveData OnLoad()
     {
+        return ReadAll(true);
+    }
+
+    public override void OnSave(SaveData data)
+    {
+        WriteAll(data, true);
+    }
+
+    public static SaveData ReadAll(bool verbose)
+    {
         SaveData data = new SaveData();
 
         data.SelectSkinBasic = PlayerPrefs.GetInt("SkinBase", 0);
@@ -22,20 +32,23 @@ public class SavePPrefs : BaseSave
         data.SelectSkinBounce = PlayerPrefs.GetInt("SkinBounce", 0);
         data.AdsViews = PlayerPrefs.GetInt("AdsViews", 0);
         data.Money = PlayerPrefs.GetInt("Money", 0);
-        data.Lifes = PlayerPrefs.GetInt("Lifes", 5);
+        data.Lifes = PlayerPrefs.GetInt("Lifes", LifePlayer.DefaultMaxLife);
         data.TimetoAddLife = PlayerPrefs.GetString("LifeTime");
 
-        Debug.Log("Se cargo la Skin Normal numero " + data.SelectSkinBasic);
-        Debug.Log("Se cargo la Skin Spike numero " + data.SelectSkinSpike);
-        Debug.Log("Se cargo la Skin Bounce numero " + data.SelectSkinBounce);
-        Debug.Log("El valor de comprado 0/1 se carga en " + data.AdsViews);
-        Debug.Log("La cantidad de monedas cargadas es " + data.Money);
-        Debug.Log("La cantidad de vidas cargadas es de " + data.Lifes);
+        if (verbose)
+        {
+            Debug.Log("Se cargo la Skin Normal numero " + data.SelectSkinBasic);
+            Debug.Log("Se cargo la Skin Spike numero " + data.SelectSkinSpike);
+            Debug.Log("Se cargo la Skin Bounce numero " + data.SelectSkinBounce);
+            Debug.Log("El valor de comprado 0/1 se carga en " + data.AdsViews);
+            Debug.Log("La cantidad de monedas cargadas es " + data.Money);
+            Debug.Log("La cantidad de vidas cargadas es de " + data.Lifes);
+        }
 
         return data;
     }
 
-    public override void OnSave(SaveData data)
+    public static void WriteAll(SaveData data, bool verbose)
     {
         PlayerPrefs.SetInt("SkinBase", data.SelectSkinBasic);
         PlayerPrefs.SetInt("SkinSpike", data.SelectSkinSpike);
@@ -45,12 +58,15 @@ public class SavePPrefs : BaseSave
         PlayerPrefs.SetInt("Lifes", data.Lifes);
         PlayerPrefs.SetString("LifeTime", data.TimetoAddLife);
 
-        Debug.Log("Se guardo la Skin Normal numero " + data.SelectSkinBasic);
-        Debug.Log("Se guardo la Skin Spike numero " + data.SelectSkinSpike);
-        Debug.Log("Se guardo la Skin Bounce numero " + data.SelectSkinBounce);
-        Debug.Log("El valor de comprado 0/1 se guarda en " + data.AdsViews);
-        Debug.Log("La cantidad de monedas guardadas es " + data.Money);
-        Debug.Log("La cantidad de vidas cargadas es de " + data.Lifes);
+        if (verbose)
+        {
+            Debug.Log("Se guardo la Skin Normal numero " + data.SelectSkinBasic);
+            Debug.Log("Se guardo la Skin Spike numero " + data.SelectSkinSpike);
+            Debug.Log("Se guardo la Skin Bounce numero " + data.SelectSkinBounce);
+            Debug.Log("El valor de comprado 0/1 se guarda en " + data.AdsViews);
+            Debug.Log("La cantidad de monedas guardadas es " + data.Money);
+            Debug.Log("La cantidad de vidas cargadas es de " + data.Lifes);
+        }
     }
 
     public void ClearAll()
@@ -60,6 +76,7 @@ public class SavePPrefs : BaseSave
             PlayerPrefs.DeleteKey(key);
         }
 
+        ValueSkins.ClearOwned();
         PlayerPrefs.Save();
     }
 }

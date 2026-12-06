@@ -8,13 +8,13 @@ public class TutorialTrigger : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        Debug.Log("EntrÛ al trigger: " + other.name + " | Tag: " + other.tag);
+        Debug.Log("Entr√≥ al trigger: " + other.name + " | Tag: " + other.tag);
 
         foreach (string tag in validTags)
         {
             if (other.CompareTag(tag))
             {
-                Debug.Log("Tag v·lido: " + tag);
+                Debug.Log("Tag v√°lido: " + tag);
                 TutorialManager.Instance?.CompleteFinish();
                 return;
             }

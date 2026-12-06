@@ -52,5 +52,6 @@ public class AddsInterstitial : MonoBehaviour, IUnityAdsLoadListener, IUnityAdsS
     }
     void IUnityAdsShowListener.OnUnityAdsShowStart(string placementId)
     {
+        AdsManager.MarkInterstitialShown();
     }
 }

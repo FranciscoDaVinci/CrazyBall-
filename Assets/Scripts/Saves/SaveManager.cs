@@ -34,7 +34,7 @@ public class SaveManager : MonoBehaviour
     public void ConfirmDeleteSaveData()
     {
         ConfirmationManager.Show(
-            "�Borrar todos los datos de juego? Esta accion no se puede deshacer.",
+            "¿Borrar todos los datos de juego? Esta acción no se puede deshacer.",
             DeleteSaveData);
     }
 

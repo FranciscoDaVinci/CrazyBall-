@@ -13,12 +13,23 @@ public class AdsManager : MonoBehaviour, IUnityAdsInitializationListener
 
     public bool onTesting = true;
 
+    [SerializeField] float interstitialCooldown = 120f;
+    static float _lastInterstitialTime;
+
     [SerializeField] AddsRewarded rewarded;
 
     [SerializeField] AddsBanner banner;
     [SerializeField] AddsInterstitial interstitial;
 
     public static AdsManager instance;
+
+    public void ApplyRemoteSettings(float cooldownSeconds)
+    {
+        if (cooldownSeconds >= 0f)
+        {
+            interstitialCooldown = cooldownSeconds;
+        }
+    }
     void Awake()
     {
         if (instance == null)
@@ -27,9 +38,9 @@ public class AdsManager : MonoBehaviour, IUnityAdsInitializationListener
             DontDestroyOnLoad(gameObject);
             EnsureAdComponents();
         }
-        else
+        else if (rewarded == null)
         {
-            Destroy(gameObject);
+            rewarded = GetComponent<AddsRewarded>();
         }
     }
     void EnsureAdComponents()
@@ -74,12 +85,31 @@ public class AdsManager : MonoBehaviour, IUnityAdsInitializationListener
     {
         rewarded.ShowRewarded();
     }
+    public static bool ShowRewardedForStamina(Action<bool> onFinished = null)
+    {
+        if (instance == null || instance.rewarded == null)
+        {
+            return false;
+        }
+
+        instance.rewarded.ShowRewardedFor(2, onFinished);
+        return true;
+    }
+    public static void MarkInterstitialShown()
+    {
+        _lastInterstitialTime = Time.realtimeSinceStartup;
+    }
     public static void ShowDeathInterstitial()
     {
-        if (instance != null && instance.interstitial != null)
+        if (instance == null || instance.interstitial == null)
         {
-            instance.interstitial.ShowInterstitial();
+            return;
         }
+        if (Time.realtimeSinceStartup - _lastInterstitialTime < instance.interstitialCooldown)
+        {
+            return;
+        }
+        instance.interstitial.ShowInterstitial();
     }
     // TP Final - interstitial al volver al menu
     public static void ShowMenuInterstitial(Action onComplete)
