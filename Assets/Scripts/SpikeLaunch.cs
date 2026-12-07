@@ -2,7 +2,8 @@ using UnityEngine;
 
 public class SpikeLaunch : MonoBehaviour
 {
-    [SerializeField] float force = 15f;
+    [SerializeField] float force = 12f;
+    [SerializeField] Vector3 pushDirection = new Vector3(0f, 1f, -1f);
 
     private void OnCollisionEnter(Collision collision)
     {
@@ -13,16 +14,8 @@ public class SpikeLaunch : MonoBehaviour
 
             if (rb != null)
             {
-                Vector3 randomDir = new Vector3(
-                    Random.Range(-1f, 1f),
-                    Random.Range(0.8f, 1.2f),
-                    Random.Range(-1f, 1f)
-                );
-
-                randomDir.Normalize();
-
-                rb.velocity = Vector3.zero;
-                rb.AddForce(randomDir * force, ForceMode.Impulse);
+                rb.angularVelocity = Vector3.zero;
+                rb.velocity = pushDirection.normalized * force;
             }
         }
     }

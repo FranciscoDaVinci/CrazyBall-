@@ -52,6 +52,12 @@ public class TutorialManager : MonoBehaviour
         }
     }
 
+    private void OnDestroy()
+    {
+        if (Instance == this)
+            Instance = null;
+    }
+
     public bool CanUseJoystick()
     {
         return currentStep == 0 || currentStep == 4;

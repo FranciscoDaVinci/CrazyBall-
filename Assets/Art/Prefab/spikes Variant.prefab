@@ -224,7 +224,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7b4767d3bcc0a48438d85e15983ad813, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  force: 50
+  force: 12
 --- !u!114 &2742948246572390004
 MonoBehaviour:
   m_ObjectHideFlags: 0

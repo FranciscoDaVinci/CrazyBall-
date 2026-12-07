@@ -1,3 +1,5 @@
+using System.Collections;
+using TMPro;
 using UnityEngine;
 
 public class Controller : MonoBehaviour
@@ -6,6 +8,7 @@ public class Controller : MonoBehaviour
     public ParedInput2 paredScript2;
     public View viewScript;
     const int WinReward = 3;
+    const float VictoryDelay = 0.6f;
 
     bool _winHandled;
 
@@ -44,18 +47,30 @@ public class Controller : MonoBehaviour
             return;
         }
 
-        ConfirmationManager.Show(
-            "¿Reclamar la recompensa del nivel? (+" + WinReward + " monedas)",
-            ApplyWin);
-    }
-
-    void ApplyWin()
-    {
         _winHandled = true;
         AddsRewarded.AddMoney(WinReward);
-        RewardToast.Show("¡Nivel completado! +" + WinReward + " monedas");
+        StartCoroutine(ShowVictory());
+    }
+
+    IEnumerator ShowVictory()
+    {
+        yield return new WaitForSecondsRealtime(VictoryDelay);
+
         SetHint(2, true);
+        ShowReward();
         Time.timeScale = 0;
+    }
+
+    void ShowReward()
+    {
+        if (viewScript == null || viewScript.Billboards == null || viewScript.Billboards.Length < 3 || viewScript.Billboards[2] == null)
+            return;
+
+        foreach (TMP_Text text in viewScript.Billboards[2].GetComponentsInChildren<TMP_Text>(true))
+        {
+            if (text.name == "Subtitle")
+                text.text = "+" + WinReward + " monedas";
+        }
     }
 
     public void NotWinYet()

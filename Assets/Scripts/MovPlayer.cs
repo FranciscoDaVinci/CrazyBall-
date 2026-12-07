@@ -372,7 +372,8 @@ public class MovPlayer : MonoBehaviour, IObserverButtons
             switch (ControlManager.Instance.CurrentMode)
             {
                 case ControlMode.Keyboard:
-                    dir = right * Input.GetAxis("Horizontal") + forward * Input.GetAxis("Vertical");
+                    float side = (Input.GetKey(KeyCode.D) ? 1f : 0f) - (Input.GetKey(KeyCode.A) ? 1f : 0f);
+                    dir = right * side + forward * Input.GetAxis("Vertical");
                     break;
 
                 case ControlMode.Mobile:

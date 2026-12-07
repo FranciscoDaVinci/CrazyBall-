@@ -233,6 +233,25 @@ public class GameRespawn : SaveCheckPoints
         _loading = false;
     }
 
+    bool UnderPress()
+    {
+        Vector3 center = player.transform.position + Vector3.up * 5f;
+
+        foreach (Collider other in Physics.OverlapBox(center, new Vector3(0.7f, 5.5f, 0.7f), Quaternion.identity, ~0, QueryTriggerInteraction.Collide))
+        {
+            if (other.CompareTag("Smash"))
+                return true;
+        }
+
+        return false;
+    }
+
+    bool StandingOnHazard()
+    {
+        return Physics.Raycast(player.transform.position, Vector3.down, out RaycastHit hit, 1.25f, ~0, QueryTriggerInteraction.Ignore)
+            && (hit.collider.GetComponent<BreakableGlass>() != null || hit.collider.GetComponent<SpikeLaunch>() != null);
+    }
+
     public override void Load()
     {
         StartCoroutine(CorLoad());
@@ -245,7 +264,7 @@ public class GameRespawn : SaveCheckPoints
             inDanger = false;
         }
 
-        if (_loading || inDanger || !movPlayer.CanJump())
+        if (_loading || inDanger || !movPlayer.CanJump() || StandingOnHazard() || UnderPress())
             return;
 
         _checkPoints.SetPoints(_restScale, _restRadius, player.transform.position);
